@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login — AutoServe</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'DM Sans', Arial, sans-serif;
+      background: #070710;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .bg-lines {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .login-box {
+      background: #111118;
+      border: 1px solid rgba(233,69,96,0.2);
+      border-radius: 16px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 400px;
+      position: relative;
+      z-index: 10;
+      box-shadow: 0 0 60px rgba(233,69,96,0.08);
+    }
+    .brand {
+      font-family: Impact, 'Arial Black', sans-serif;
+      font-size: 32px;
+      letter-spacing: 3px;
+      text-align: center;
+      margin-bottom: 6px;
+      color: #f0ede8;
+    }
+    .brand span { color: #e94560; }
+    .subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: #55556a;
+      margin-bottom: 2rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .form-group { margin-bottom: 1rem; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: #888;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      background: #0a0a14;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      color: #f0ede8;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    input:focus { border-color: #e94560; }
+    .login-btn {
+      width: 100%;
+      padding: 13px;
+      background: #e94560;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      letter-spacing: 0.5px;
+      transition: opacity 0.2s;
+    }
+    .login-btn:hover { opacity: 0.88; }
+    .error-msg {
+      background: rgba(233,69,96,0.1);
+      border: 1px solid rgba(233,69,96,0.3);
+      color: #e94560;
+      font-size: 13px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-top: 1rem;
+      display: none;
+      text-align: center;
+    }
+    .hint {
+      text-align: center;
+      font-size: 12px;
+      color: #333344;
+      margin-top: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<svg class="bg-lines" viewBox="0 0 800 600" preserveAspectRatio="none">
+  <line x1="0" y1="200" x2="900" y2="200" stroke="#e94560" stroke-width="0.8" stroke-opacity="0.07"/>
+  <line x1="0" y1="300" x2="900" y2="300" stroke="#e94560" stroke-width="1.2" stroke-opacity="0.10"/>
+  <line x1="0" y1="400" x2="900" y2="400" stroke="#e94560" stroke-width="0.8" stroke-opacity="0.07"/>
+</svg>
+
+<div class="login-box">
+  <div class="brand">AUTO<span>SERVE</span></div>
+  <div class="subtitle">Admin Access</div>
+
+  <div class="form-group">
+    <label>Username</label>
+    <input type="text" id="username" placeholder="Enter username" />
+  </div>
+  <div class="form-group">
+    <label>Password</label>
+    <input type="password" id="password" placeholder="Enter password"
+      onkeydown="if(event.key==='Enter') doLogin()" />
+  </div>
+
+  <button class="login-btn" onclick="doLogin()">Login →</button>
+  <div class="error-msg" id="error-msg"></div>
+</div>
+
+<script>
+  if (sessionStorage.getItem('autoserve-auth') === 'true') {
+    window.location.href = 'index.html';
+  }
+
+  async function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+    const errMsg = document.getElementById('error-msg');
+
+    if (!username || !password) {
+      errMsg.textContent = 'Please enter both username and password.';
+      errMsg.style.display = 'block';
+      return;
+    }
+
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      sessionStorage.setItem('autoserve-auth', 'true');
+      window.location.href = 'index.html';
+    } else {
+      errMsg.textContent = data.message;
+      errMsg.style.display = 'block';
+    }
+  }
+</script>
+
+</body>
+</html>

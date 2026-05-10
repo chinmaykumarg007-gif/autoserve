@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Service Jobs</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="notifications.js"></script>
+</head>
+<body>
+
+<nav>
+  <span class="brand">🚗 Car Service Center</span>
+  <a href="index.html">Dashboard</a>
+  <a href="customers.html">Customers</a>
+  <a href="vehicles.html">Vehicles</a>
+  <a href="jobs.html" class="active">Jobs</a>
+  <a href="parts.html">Parts</a>
+  <a href="mechanics.html">Mechanics</a>
+  <a href="invoices.html">Invoices</a>
+  <a href="settings.html">Settings</a>
+  <button class="notif-bell" id="notif-bell" onclick="checkNotifications()">
+  🔔
+  <span class="notif-badge" id="notif-badge">0</span>
+</button>
+  <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+  <button class="logout-btn" onclick="sessionStorage.removeItem('autoserve-auth'); window.location.href='login.html'">Logout</button>
+</nav>
+
+<div class="container">
+  <h2>Service Jobs</h2>
+
+  <div class="card">
+    <h2>Create New Job</h2>
+    <form id="job-form">
+      <select id="vehicle_id" required>
+        <option value="">Select Vehicle</option>
+      </select>
+      <select id="mechanic_id" required>
+        <option value="">Select Mechanic</option>
+      </select>
+      <textarea id="description" placeholder="Job description (e.g. Engine oil change)" rows="3" required></textarea>
+      <button type="submit">Create Job</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:10px;">
+      <h2 style="margin:0;">All Jobs</h2>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <input type="text" id="job-search" placeholder="🔍 Search by vehicle or mechanic..."
+          oninput="filterJobs()"
+          style="padding:8px 12px; border:1px solid #ddd; border-radius:6px; font-size:14px; width:260px;" />
+        <select id="job-status-filter" onchange="filterJobs()"
+          style="padding:8px 12px; border:1px solid #ddd; border-radius:6px; font-size:14px;">
+          <option value="">All Statuses</option>
+          <option value="queued">Queued</option>
+          <option value="in-progress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+    </div>
+    <div id="no-jobs" style="display:none; text-align:center; color:#888; padding:1rem; font-size:14px;">No jobs found.</div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Vehicle</th>
+          <th>Mechanic</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Parts</th>
+        </tr>
+      </thead>
+      <tbody id="jobs-table">
+        <tr><td colspan="6">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Parts Modal -->
+<div id="parts-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:999;">
+  <div style="background:#fff; max-width:500px; margin:80px auto; border-radius:12px; padding:2rem;">
+    <h2 style="margin-bottom:1rem;">Add Parts to Job <span id="modal-job-id"></span></h2>
+
+    <form id="parts-form" style="margin-bottom:1.5rem;">
+      <select id="part_id" required>
+        <option value="">Select Part from Stock</option>
+      </select>
+      <input type="number" id="quantity_used" placeholder="Quantity to use" min="1" required />
+      <div style="display:flex; gap:10px; margin-top:6px;">
+        <button type="submit">Add Part</button>
+        <button type="button" onclick="closeModal()" style="background:#888;">Close</button>
+      </div>
+    </form>
+
+    <h3 style="margin-bottom:8px; font-size:16px;">Parts used in this job:</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Part</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody id="job-parts-table">
+        <tr><td colspan="4">No parts added yet</td></tr>
+      </tbody>
+    </table>
+    <div id="parts-total" style="text-align:right; font-weight:bold; margin-top:10px; font-size:16px;"></div>
+  </div>
+</div>
+
+<script>
+  if (sessionStorage.getItem('autoserve-auth') !== 'true') {
+    window.location.href = 'login.html';
+  }
+  let currentJobId = null;
+
+  async function loadVehicles() {
+    const res = await fetch('/api/vehicles');
+    const vehicles = await res.json();
+    const select = document.getElementById('vehicle_id');
+    vehicles.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.vehicle_id;
+      opt.textContent = `${v.make} ${v.model} - ${v.license_plate}`;
+      select.appendChild(opt);
+    });
+  }
+
+  async function loadMechanics() {
+    const res = await fetch('/api/mechanics');
+    const mechanics = await res.json();
+    const select = document.getElementById('mechanic_id');
+    mechanics.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.mechanic_id;
+      opt.textContent = `${m.name} (${m.speciality})`;
+      select.appendChild(opt);
+    });
+  }
+
+  let allJobs = [];
+
+  async function loadJobs() {
+    const res = await fetch('/api/jobs');
+    allJobs = await res.json();
+    renderJobs(allJobs);
+  }
+
+  function renderJobs(jobs) {
+    const tbody = document.getElementById('jobs-table');
+    const noJobs = document.getElementById('no-jobs');
+    if (jobs.length === 0) {
+      tbody.innerHTML = '';
+      noJobs.style.display = 'block';
+      return;
+    }
+    noJobs.style.display = 'none';
+    tbody.innerHTML = jobs.map(j => `
+      <tr>
+        <td>#${j.job_id}</td>
+        <td>${j.make} ${j.model} (${j.license_plate})</td>
+        <td>${j.mechanic_name}</td>
+        <td>${j.description}</td>
+        <td>
+          <select class="status-select" onchange="updateStatus(${j.job_id}, this.value)">
+            <option ${j.status === 'queued' ? 'selected' : ''}>queued</option>
+            <option ${j.status === 'in-progress' ? 'selected' : ''}>in-progress</option>
+            <option ${j.status === 'done' ? 'selected' : ''}>done</option>
+          </select>
+        </td>
+        <td>
+          <button class="btn" onclick="openModal(${j.job_id})">+ Parts</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function filterJobs() {
+    const query = document.getElementById('job-search').value.toLowerCase();
+    const status = document.getElementById('job-status-filter').value;
+    const filtered = allJobs.filter(j => {
+      const matchesSearch =
+        `${j.make} ${j.model}`.toLowerCase().includes(query) ||
+        j.license_plate.toLowerCase().includes(query) ||
+        j.mechanic_name.toLowerCase().includes(query) ||
+        j.description.toLowerCase().includes(query);
+      const matchesStatus = status === '' || j.status === status;
+      return matchesSearch && matchesStatus;
+    });
+    renderJobs(filtered);
+  }
+
+  async function loadPartsDropdown() {
+    const res = await fetch('/api/parts');
+    const parts = await res.json();
+    const select = document.getElementById('part_id');
+    select.innerHTML = '<option value="">Select Part from Stock</option>';
+    parts.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.part_id;
+      if (p.quantity <= 0) {
+        opt.textContent = `❌ OUT OF STOCK — ${p.name}`;
+        opt.disabled = true;
+        opt.style.color = '#e94560';
+      } else {
+        opt.textContent = `${p.name} (Stock: ${p.quantity}) - ₹${parseFloat(p.unit_price).toFixed(2)}`;
+      }
+      select.appendChild(opt);
+    });
+  }
+
+  async function loadJobParts(jobId) {
+    const res = await fetch(`/api/jobs/${jobId}/parts`);
+    const parts = await res.json();
+    const tbody = document.getElementById('job-parts-table');
+    if (parts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4">No parts added yet</td></tr>';
+      document.getElementById('parts-total').textContent = '';
+      return;
+    }
+    let total = 0;
+    tbody.innerHTML = parts.map(p => {
+      total += parseFloat(p.subtotal);
+      return `
+        <tr>
+          <td>${p.name}</td>
+          <td>${p.quantity_used}</td>
+          <td>₹${parseFloat(p.unit_price).toFixed(2)}</td>
+          <td>₹${parseFloat(p.subtotal).toFixed(2)}</td>
+        </tr>
+      `;
+    }).join('');
+    document.getElementById('parts-total').textContent = `Parts Total: ₹${total.toFixed(2)}`;
+  }
+
+  async function openModal(jobId) {
+    currentJobId = jobId;
+    document.getElementById('modal-job-id').textContent = `#${jobId}`;
+    document.getElementById('parts-modal').style.display = 'block';
+    await loadPartsDropdown();
+    await loadJobParts(jobId);
+  }
+
+  function closeModal() {
+    document.getElementById('parts-modal').style.display = 'none';
+    currentJobId = null;
+    loadJobs();
+  }
+
+  async function updateStatus(jobId, status) {
+    await fetch(`/api/jobs/${jobId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+  }
+
+  document.getElementById('job-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const vehicle_id = document.getElementById('vehicle_id').value;
+    const mechanic_id = document.getElementById('mechanic_id').value;
+    const description = document.getElementById('description').value;
+    await fetch('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vehicle_id, mechanic_id, description })
+    });
+    e.target.reset();
+    loadJobs();
+  });
+
+  document.getElementById('parts-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const part_id = document.getElementById('part_id').value;
+    const quantity_used = document.getElementById('quantity_used').value;
+    await fetch(`/api/jobs/${currentJobId}/parts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ part_id, quantity_used })
+    });
+    document.getElementById('quantity_used').value = '';
+    await loadPartsDropdown();
+    await loadJobParts(currentJobId);
+  });
+
+  loadVehicles();
+  loadMechanics();
+  loadJobs();
+  window.addEventListener('load', () => {
+    const params = new URLSearchParams(window.location.search);
+    const vehicleId = params.get('vehicle_id');
+    const vehicleName = params.get('vehicle_name');
+    if (vehicleId) {
+      setTimeout(() => {
+        const select = document.getElementById('vehicle_id');
+        select.value = vehicleId;
+        const msg = document.createElement('div');
+        msg.style.cssText = 'background:#d1e7dd; color:#0a3622; padding:10px 14px; border-radius:8px; font-size:14px; font-weight:500; margin-bottom:1rem;';
+        msg.textContent = `✅ Continuing service for: ${decodeURIComponent(vehicleName)}`;
+        select.closest('form').insertBefore(msg, select.closest('form').firstChild);
+        select.closest('.card').scrollIntoView({ behavior: 'smooth' });
+      }, 500);
+    }
+  });
+</script>
+
+<script>
+  const btn = document.getElementById('theme-btn');
+
+  // Apply saved theme on load
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark');
+    if (btn) btn.textContent = '☀️';
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-btn').textContent = isDark ? '☀️' : '🌙';
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Invoices</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="notifications.js"></script>
+  <style>
+    .invoice-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      margin-bottom: 2rem;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .invoice-header {
+      background: var(--dark3, #1a1a2e);
+      color: #fff;
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .inv-id { font-size: 17px; font-weight: 700; letter-spacing: 0.5px; }
+    .inv-sub { font-size: 12px; color: #aaa; margin-top: 3px; }
+    .inv-date { font-size: 13px; color: #aaa; }
+    .invoice-body { padding: 1.5rem; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+    .info-cell {
+      padding: 1rem 1.2rem;
+      border-right: 1px solid #e5e7eb;
+      background: #fafbff;
+    }
+    .info-cell:last-child { border-right: none; }
+    .info-cell-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #e94560;
+      margin-bottom: 8px;
+    }
+    .info-cell-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin-bottom: 3px;
+    }
+    .info-cell-sub {
+      font-size: 12px;
+      color: #888;
+      line-height: 1.6;
+    }
+    .parts-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #e94560;
+      margin-bottom: 10px;
+    }
+    .parts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .parts-table th {
+      background: #f4f6fb;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6b7280;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .parts-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #f0f2f5;
+      color: #1a1a2e;
+    }
+    .parts-table tr:last-child td { border-bottom: none; }
+    .parts-table tr:hover td { background: #fafbff; }
+    .invoice-footer {
+      background: #f8f9fc;
+      border-top: 1px solid #e5e7eb;
+      padding: 1rem 1.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      align-items: center;
+      gap: 1rem;
+    }
+    .footer-item { text-align: center; }
+    .footer-item .f-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .footer-item .f-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1a1a2e;
+    }
+    .grand-total-box {
+      background: #e94560;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .grand-total-box .f-label { color: rgba(255,255,255,0.75); font-size: 10px; }
+    .grand-total-box .f-value { font-size: 20px; font-weight: 700; color: #fff; }
+    .no-parts { font-size: 13px; color: #aaa; padding: 10px 0; }
+    @media print {
+      nav, .card:first-child, .logout-btn { display: none !important; }
+      .invoice-card { page-break-inside: avoid; }
+    }
+    @media (max-width: 700px) {
+      .info-grid { grid-template-columns: 1fr 1fr; }
+      .info-cell { border-bottom: 1px solid #e5e7eb; }
+      .invoice-footer { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">🚗 Car Service Center</span>
+  <a href="index.html">Dashboard</a>
+  <a href="customers.html">Customers</a>
+  <a href="vehicles.html">Vehicles</a>
+  <a href="jobs.html">Jobs</a>
+  <a href="parts.html">Parts</a>
+  <a href="mechanics.html">Mechanics</a>
+  <a href="invoices.html" class="active">Invoices</a>
+  <a href="settings.html">Settings</a>
+  <button class="notif-bell" id="notif-bell" onclick="checkNotifications()">
+  🔔
+  <span class="notif-badge" id="notif-badge">0</span>
+</button>
+  <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+  <button class="logout-btn" onclick="sessionStorage.removeItem('autoserve-auth'); window.location.href='login.html'">Logout</button>
+</nav>
+
+<div class="container">
+  <h2>Invoices</h2>
+
+  <div class="card">
+    <h2>Generate New Invoice</h2>
+    <form id="invoice-form">
+      <select id="job_id" required onchange="loadJobPartsPreview()">
+        <option value="">Select Job</option>
+      </select>
+
+      <div id="parts-preview" style="display:none; margin:10px 0;">
+        <h3 style="font-size:15px; margin-bottom:8px;">Parts Used in this Job:</h3>
+        <table>
+          <thead>
+            <tr><th>Part</th><th>Qty</th><th>Unit Price</th><th>Subtotal</th></tr>
+          </thead>
+          <tbody id="preview-parts-table"></tbody>
+        </table>
+        <div id="preview-parts-total" style="text-align:right; font-weight:bold; margin-top:8px;"></div>
+      </div>
+
+      <input type="number" id="labour_cost" placeholder="Labour Cost (₹)" step="0.01" required />
+      <div id="total-preview" style="font-size:15px; font-weight:bold; color:#1a1a2e; padding:6px 0;"></div>
+      <button type="submit">Generate Invoice</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <h2 style="margin:0;">All Invoices</h2>
+      <span style="font-size:13px; color:#888;">Click 🖨️ on each invoice to print it individually</span>
+    </div>
+    <div id="invoices-list"><p style="color:#888;">Loading...</p></div>
+  </div>
+</div>
+
+<script>
+  if (sessionStorage.getItem('autoserve-auth') !== 'true') {
+    window.location.href = 'login.html';
+  }
+  let partsCost = 0;
+
+  async function loadJobs() {
+    const res = await fetch('/api/jobs');
+    const jobs = await res.json();
+    const select = document.getElementById('job_id');
+    jobs.forEach(j => {
+      const opt = document.createElement('option');
+      opt.value = j.job_id;
+      opt.textContent = `#${j.job_id} - ${j.make} ${j.model} (${j.license_plate}) — ${j.description}`;
+      select.appendChild(opt);
+    });
+  }
+
+  async function loadJobPartsPreview() {
+    const cards = await Promise.all(invoices.map(async i => {
+      const partsRes = await fetch(`/api/jobs/${i.job_id}/parts`);
+      const parts = await partsRes.json();
+
+      const partsRows = parts.length > 0
+        ? parts.map(p => `
+          <tr>
+            <td>${p.name}</td>
+            <td>${p.quantity_used}</td>
+            <td>₹${parseFloat(p.unit_price).toFixed(2)}</td>
+            <td>₹${parseFloat(p.subtotal).toFixed(2)}</td>
+          </tr>`).join('')
+        : `<tr><td colspan="4" class="no-parts">No parts used in this job</td></tr>`;
+
+      return `
+        <div class="invoice-card" id="invoice-${i.invoice_id}">
+          <div class="invoice-header">
+            <div>
+              <div class="inv-id">Invoice #${i.invoice_id}</div>
+              <div class="inv-sub">Job #${i.job_id} — ${i.description}</div>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+              <div class="inv-date">${new Date(i.issued_at).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'})}</div>
+              <button onclick="printInvoice('invoice-${i.invoice_id}')" style="background:#e94560; color:#fff; border:none; padding:5px 12px; border-radius:5px; font-size:12px; cursor:pointer; font-weight:600;">🖨️ Print</button>
+            </div>
+          </div>
+
+          <div class="invoice-body">
+            <div class="info-grid">
+              <div class="info-cell">
+                <div class="info-cell-title">👤 Customer</div>
+                <div class="info-cell-value">${i.customer_name}</div>
+                <div class="info-cell-sub">📞 ${i.customer_phone}<br>${i.customer_email ? '✉️ ' + i.customer_email : ''}</div>
+              </div>
+              <div class="info-cell">
+                <div class="info-cell-title">🚗 Vehicle</div>
+                <div class="info-cell-value">${i.make} ${i.model}</div>
+                <div class="info-cell-sub">Year: ${i.year}<br>Plate: ${i.license_plate}</div>
+              </div>
+              <div class="info-cell">
+                <div class="info-cell-title">🔧 Mechanic</div>
+                <div class="info-cell-value">${i.mechanic_name}</div>
+                <div class="info-cell-sub">Speciality: ${i.speciality}</div>
+              </div>
+              <div class="info-cell">
+                <div class="info-cell-title">📋 Service</div>
+                <div class="info-cell-value">${i.description}</div>
+                <div class="info-cell-sub">Status: ${i.status}</div>
+              </div>
+            </div>
+
+            <div class="parts-title">🔩 Parts Replaced</div>
+            <table class="parts-table">
+              <thead>
+                <tr>
+                  <th>Part Name</th>
+                  <th>Quantity</th>
+                  <th>Unit Price</th>
+                  <th>Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>${partsRows}</tbody>
+            </table>
+          </div>
+
+          <div class="invoice-footer">
+            <div class="footer-item">
+              <div class="f-label">Labour Cost</div>
+              <div class="f-value">₹${parseFloat(i.labour_cost).toFixed(2)}</div>
+            </div>
+            <div class="footer-item">
+              <div class="f-label">Parts Cost</div>
+              <div class="f-value">₹${parseFloat(i.parts_cost).toFixed(2)}</div>
+            </div>
+            <div class="footer-item">
+              <div class="f-label">Tax (0%)</div>
+              <div class="f-value">₹0.00</div>
+            </div>
+            <div class="grand-total-box">
+              <div class="f-label">GRAND TOTAL</div>
+              <div class="f-value">₹${parseFloat(i.total).toFixed(2)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }));
+  }
+
+  function updateTotalPreview() {
+    const labour = parseFloat(document.getElementById('labour_cost').value) || 0;
+    const total = labour + partsCost;
+    document.getElementById('total-preview').textContent =
+      total > 0 ? `Estimated Total: ₹${total.toFixed(2)}` : '';
+  }
+
+  document.getElementById('labour_cost').addEventListener('input', updateTotalPreview);
+
+  async function loadInvoices() {
+    const res = await fetch('/api/invoices');
+    const invoices = await res.json();
+    const container = document.getElementById('invoices-list');
+    if (invoices.length === 0) {
+      container.innerHTML = '<p style="color:#888;">No invoices yet</p>';
+      return;
+    }
+
+    const cards = await Promise.all(invoices.map(async i => {
+      const partsRes = await fetch(`/api/jobs/${i.job_id}/parts`);
+      const parts = await partsRes.json();
+
+      const partsRows = parts.length > 0 ? `
+        <table style="width:100%; font-size:13px; margin-top:6px;">
+          <thead>
+            <tr style="background:#f4f6f9;">
+              <th style="padding:6px; text-align:left;">Part</th>
+              <th style="padding:6px; text-align:left;">Qty</th>
+              <th style="padding:6px; text-align:left;">Unit Price</th>
+              <th style="padding:6px; text-align:left;">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${parts.map(p => `
+              <tr>
+                <td style="padding:6px;">${p.name}</td>
+                <td style="padding:6px;">${p.quantity_used}</td>
+                <td style="padding:6px;">₹${parseFloat(p.unit_price).toFixed(2)}</td>
+                <td style="padding:6px;">₹${parseFloat(p.subtotal).toFixed(2)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>` : '<p style="font-size:13px; color:#888;">No parts used</p>';
+
+      return `
+        <div class="invoice-card" id="invoice-${i.invoice_id}">
+          <div class="invoice-header">
+            <div>
+              <div class="inv-id">Invoice #${i.invoice_id}</div>
+              <div class="inv-date">Job #${i.job_id} — ${i.description}</div>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+              <div class="inv-date">${new Date(i.issued_at).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'})}</div>
+              <button onclick="printInvoice('invoice-${i.invoice_id}')" style="background:#e94560; color:#fff; border:none; padding:5px 12px; border-radius:5px; font-size:12px; cursor:pointer;">🖨️ Print</button>
+            </div>
+          </div>
+
+          <div class="invoice-body">
+            <div class="invoice-grid">
+              <div>
+                <div class="invoice-section-title">👤 Customer Details</div>
+                <div class="invoice-detail">
+                  <strong>${i.customer_name}</strong><br>
+                  <span>📞</span> ${i.customer_phone}<br>
+                  ${i.customer_email ? `<span>✉️</span> ${i.customer_email}` : ''}
+                </div>
+              </div>
+              <div>
+                <div class="invoice-section-title">🚗 Vehicle Details</div>
+                <div class="invoice-detail">
+                  <strong>${i.make} ${i.model} (${i.year})</strong><br>
+                  <span>🔖 Plate:</span> ${i.license_plate}
+                </div>
+              </div>
+              <div>
+                <div class="invoice-section-title">🔧 Mechanic</div>
+                <div class="invoice-detail">
+                  <strong>${i.mechanic_name}</strong><br>
+                  <span>Speciality:</span> ${i.speciality}
+                </div>
+              </div>
+              <div>
+                <div class="invoice-section-title">📋 Service</div>
+                <div class="invoice-detail">
+                  <strong>${i.description}</strong><br>
+                  <span>Status:</span> ${i.status}
+                </div>
+              </div>
+            </div>
+
+            <div class="invoice-section-title">🔩 Parts Replaced</div>
+            ${partsRows}
+          </div>
+
+          <div class="invoice-footer">
+            <div class="invoice-totals">
+              <div class="total-item">Labour: <strong>₹${parseFloat(i.labour_cost).toFixed(2)}</strong></div>
+              <div class="total-item">Parts: <strong>₹${parseFloat(i.parts_cost).toFixed(2)}</strong></div>
+            </div>
+            <div class="grand-total">Total: ₹${parseFloat(i.total).toFixed(2)}</div>
+          </div>
+        </div>
+      `;
+    }));
+    container.innerHTML = cards.join('');
+  }
+
+  document.getElementById('invoice-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const job_id = document.getElementById('job_id').value;
+    const labour_cost = document.getElementById('labour_cost').value;
+    await fetch('/api/invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id, labour_cost, parts_cost: partsCost })
+    });
+    e.target.reset();
+    partsCost = 0;
+    document.getElementById('parts-preview').style.display = 'none';
+    document.getElementById('total-preview').textContent = '';
+    loadInvoices();
+  });
+  function printInvoice(id) {
+    const card = document.getElementById(id);
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Invoice</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 2rem; color: #333; }
+          .invoice-card { border: 1px solid #ccc; border-radius: 10px; overflow: hidden; }
+          .invoice-header { background: #1a1a2e; color: #fff; padding: 1rem 1.5rem; display: flex; justify-content: space-between; }
+          .inv-id { font-size: 18px; font-weight: bold; }
+          .inv-date { font-size: 13px; color: #aaa; }
+          .invoice-body { padding: 1.2rem 1.5rem; }
+          .invoice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+          .invoice-section-title { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #e94560; margin-bottom: 6px; }
+          .invoice-detail { font-size: 14px; line-height: 1.8; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+          th { background: #f4f6f9; padding: 6px; text-align: left; }
+          td { padding: 6px; border-bottom: 1px solid #eee; }
+          .invoice-footer { border-top: 1px solid #eee; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+          .grand-total { font-size: 20px; font-weight: bold; color: #e94560; }
+          button { display: none; }
+        </style>
+      </head>
+      <body>${card.outerHTML}</body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+    printWindow.close();
+  }
+
+  loadJobs();
+  loadInvoices();
+</script>
+
+<script>
+  const btn = document.getElementById('theme-btn');
+
+  // Apply saved theme on load
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark');
+    if (btn) btn.textContent = '☀️';
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-btn').textContent = isDark ? '☀️' : '🌙';
+  }
+</script>
+
+</body>
+</html>

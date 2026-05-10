@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard — Car Service Center</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="notifications.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+    .chart-card h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 700px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">🚗 Car Service Center</span>
+  <a href="index.html" class="active">Dashboard</a>
+  <a href="customers.html">Customers</a>
+  <a href="vehicles.html">Vehicles</a>
+  <a href="jobs.html">Jobs</a>
+  <a href="parts.html">Parts</a>
+  <a href="mechanics.html">Mechanics</a>
+  <a href="invoices.html">Invoices</a>
+  <a href="settings.html">Settings</a>
+  <button class="notif-bell" id="notif-bell" onclick="checkNotifications()">
+  🔔
+  <span class="notif-badge" id="notif-badge">0</span>
+</button>
+  <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+  <button class="logout-btn" onclick="sessionStorage.removeItem('autoserve-auth'); window.location.href='login.html'">Logout</button>
+</nav>
+
+<div class="container">
+  <h2>Dashboard</h2>
+
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="number" id="total-customers">-</div>
+      <div class="label">Total Customers</div>
+    </div>
+    <div class="stat-card">
+      <div class="number" id="active-jobs">-</div>
+      <div class="label">Active Jobs</div>
+    </div>
+    <div class="stat-card">
+      <div class="number" id="total-revenue">-</div>
+      <div class="label">Total Revenue (₹)</div>
+    </div>
+    <div class="stat-card">
+      <div class="number" id="low-stock">-</div>
+      <div class="label">Low Stock Alerts</div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>📊 Jobs by Status</h3>
+      <canvas id="jobsStatusChart" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>🔧 Jobs per Mechanic</h3>
+      <canvas id="mechanicChart" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>💰 Revenue per Invoice</h3>
+      <canvas id="revenueChart" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>📦 Parts Stock Levels</h3>
+      <canvas id="partsChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- RECENT JOBS -->
+  <div class="card">
+    <h2>Recent Service Jobs</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Job ID</th>
+          <th>Vehicle</th>
+          <th>Mechanic</th>
+          <th>Description</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="jobs-table">
+        <tr><td colspan="5">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  if (sessionStorage.getItem('autoserve-auth') !== 'true') {
+    window.location.href = 'login.html';
+  }
+  async function loadStats() {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    document.getElementById('total-customers').textContent = data.customers;
+    document.getElementById('active-jobs').textContent = data.active_jobs;
+    document.getElementById('total-revenue').textContent = parseFloat(data.revenue).toFixed(2);
+    document.getElementById('low-stock').textContent = data.low_stock;
+  }
+
+  async function loadJobs() {
+    const res = await fetch('/api/jobs');
+    const jobs = await res.json();
+    const tbody = document.getElementById('jobs-table');
+    if (jobs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5">No jobs yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = jobs.slice(0, 5).map(j => `
+      <tr>
+        <td>#${j.job_id}</td>
+        <td>${j.make} ${j.model} (${j.license_plate})</td>
+        <td>${j.mechanic_name}</td>
+        <td>${j.description}</td>
+        <td><span class="badge ${j.status}">${j.status}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadCharts() {
+    const [jobs, parts, invoices, mechanics] = await Promise.all([
+      fetch('/api/jobs').then(r => r.json()),
+      fetch('/api/parts').then(r => r.json()),
+      fetch('/api/invoices').then(r => r.json()),
+      fetch('/api/mechanics').then(r => r.json())
+    ]);
+
+    // Chart 1 — Jobs by Status (Doughnut)
+    const statusCounts = { queued: 0, 'in-progress': 0, done: 0 };
+    jobs.forEach(j => statusCounts[j.status] = (statusCounts[j.status] || 0) + 1);
+    new Chart(document.getElementById('jobsStatusChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Queued', 'In Progress', 'Done'],
+        datasets: [{
+          data: [statusCounts.queued, statusCounts['in-progress'], statusCounts.done],
+          backgroundColor: ['#ffc107', '#0d6efd', '#198754'],
+          borderWidth: 2
+        }]
+      },
+      options: { plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+    });
+
+    // Chart 2 — Jobs per Mechanic (Bar)
+    const mechanicCounts = {};
+    jobs.forEach(j => mechanicCounts[j.mechanic_name] = (mechanicCounts[j.mechanic_name] || 0) + 1);
+    new Chart(document.getElementById('mechanicChart'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(mechanicCounts),
+        datasets: [{
+          label: 'Jobs Assigned',
+          data: Object.values(mechanicCounts),
+          backgroundColor: '#e94560',
+          borderRadius: 6
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+      }
+    });
+
+    // Chart 3 — Revenue per Invoice (Line)
+    const revenueLabels = invoices.map(i => `#${i.invoice_id}`);
+    const revenueData = invoices.map(i => parseFloat(i.total));
+    new Chart(document.getElementById('revenueChart'), {
+      type: 'line',
+      data: {
+        labels: revenueLabels,
+        datasets: [{
+          label: 'Revenue (₹)',
+          data: revenueData,
+          borderColor: '#e94560',
+          backgroundColor: 'rgba(233,69,96,0.08)',
+          borderWidth: 2,
+          pointBackgroundColor: '#e94560',
+          fill: true,
+          tension: 0.4
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    // Chart 4 — Parts Stock (Horizontal Bar)
+    const partNames = parts.map(p => p.name);
+    const partQtys = parts.map(p => p.quantity);
+    const partColors = parts.map(p => p.quantity < 5 ? '#e94560' : '#1a1a2e');
+    new Chart(document.getElementById('partsChart'), {
+      type: 'bar',
+      data: {
+        labels: partNames,
+        datasets: [{
+          label: 'Stock',
+          data: partQtys,
+          backgroundColor: partColors,
+          borderRadius: 4
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+      }
+    });
+  }
+
+  loadStats();
+  loadJobs();
+  loadCharts();
+</script>
+
+<script>
+  const btn = document.getElementById('theme-btn');
+
+  // Apply saved theme on load
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark');
+    if (btn) btn.textContent = '☀️';
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-btn').textContent = isDark ? '☀️' : '🌙';
+  }
+</script>
+
+</body>
+</html>

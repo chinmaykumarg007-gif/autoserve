@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Vehicles</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="notifications.js"></script>
+</head>
+<body>
+
+<nav>
+  <span class="brand">🚗 Car Service Center</span>
+  <a href="index.html">Dashboard</a>
+  <a href="customers.html">Customers</a>
+  <a href="vehicles.html" class="active">Vehicles</a>
+  <a href="jobs.html">Jobs</a>
+  <a href="parts.html">Parts</a>
+  <a href="mechanics.html">Mechanics</a>
+  <a href="invoices.html">Invoices</a>
+  <a href="settings.html">Settings</a>
+  <button class="notif-bell" id="notif-bell" onclick="checkNotifications()">
+  🔔
+  <span class="notif-badge" id="notif-badge">0</span>
+</button>
+  <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+  <button class="logout-btn" onclick="sessionStorage.removeItem('autoserve-auth'); window.location.href='login.html'">Logout</button>
+</nav>
+
+<div class="container">
+  <h2>Vehicles</h2>
+
+  <div class="card">
+    <h2>Register New Vehicle</h2>
+    <form id="vehicle-form">
+      <select id="customer_id" required>
+        <option value="">Select Customer</option>
+      </select>
+      <input type="text" id="make" placeholder="Make (e.g. Toyota)" required />
+      <input type="text" id="model" placeholder="Model (e.g. Innova)" required />
+      <input type="number" id="year" placeholder="Year (e.g. 2020)" required />
+      <input type="text" id="license_plate" placeholder="License Plate (e.g. KA01AB1234)" required />
+      <button type="submit">Register Vehicle</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>All Vehicles</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Owner</th>
+          <th>Make</th>
+          <th>Model</th>
+          <th>Year</th>
+          <th>License Plate</th>
+          <th>History</th>
+        </tr>
+      </thead>
+      <tbody id="vehicles-table">
+        <tr><td colspan="7">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div id="history-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; overflow-y:auto;">
+  <div style="background:#fff; max-width:640px; margin:60px auto; border-radius:14px; padding:2rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.2rem;">
+      <h2 style="font-size:18px; color:#1a1a2e;">Service History — <span id="history-vehicle"></span></h2>
+      <button onclick="closeHistory()" style="background:#e94560; color:#fff; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-size:13px;">Close</button>
+    </div>
+    <div id="history-content">Loading...</div>
+  </div>
+</div>
+
+<script>
+  if (sessionStorage.getItem('autoserve-auth') !== 'true') {
+    window.location.href = 'login.html';
+  }
+  async function loadCustomers() {
+    const res = await fetch('/api/customers');
+    const customers = await res.json();
+    const select = document.getElementById('customer_id');
+    customers.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.customer_id;
+      opt.textContent = c.name;
+      select.appendChild(opt);
+    });
+  }
+
+  async function loadVehicles() {
+    const res = await fetch('/api/vehicles');
+    const vehicles = await res.json();
+    const tbody = document.getElementById('vehicles-table');
+    if (vehicles.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7">No vehicles yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = vehicles.map(v => `
+      <tr>
+        <td>#${v.vehicle_id}</td>
+        <td>${v.customer_name}</td>
+        <td>${v.make}</td>
+        <td>${v.model}</td>
+        <td>${v.year}</td>
+        <td>${v.license_plate}</td>
+        <td>
+          <button class="btn" style="font-size:12px; padding:5px 12px;"
+            onclick="showHistory(${v.vehicle_id}, '${v.make} ${v.model} - ${v.license_plate}')">
+            View History
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function showHistory(vehicleId, vehicleName) {
+    document.getElementById('history-vehicle').textContent = vehicleName;
+    document.getElementById('history-modal').style.display = 'block';
+    document.getElementById('history-content').innerHTML = 'Loading...';
+
+    const res = await fetch(`/api/vehicles/${vehicleId}/history`);
+    const jobs = await res.json();
+    const container = document.getElementById('history-content');
+
+    if (jobs.length === 0) {
+      container.innerHTML = '<p style="color:#888;">No service history found for this vehicle.</p>';
+      return;
+    }
+
+    container.innerHTML = jobs.map(j => {
+      const partsRows = j.parts_used.length > 0 ? `
+        <table style="width:100%; font-size:13px; margin-top:8px;">
+          <thead>
+            <tr style="background:#f4f6f9;">
+              <th style="padding:6px; text-align:left;">Part</th>
+              <th style="padding:6px; text-align:left;">Qty</th>
+              <th style="padding:6px; text-align:left;">Unit Price</th>
+              <th style="padding:6px; text-align:left;">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${j.parts_used.map(p => `
+              <tr>
+                <td style="padding:6px;">${p.part}</td>
+                <td style="padding:6px;">${p.qty}</td>
+                <td style="padding:6px;">₹${parseFloat(p.price).toFixed(2)}</td>
+                <td style="padding:6px;">₹${parseFloat(p.subtotal).toFixed(2)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : '<p style="font-size:13px; color:#888; margin-top:6px;">No parts used</p>';
+
+      const statusColor = j.status === 'done' ? '#0a3622' : j.status === 'in-progress' ? '#084298' : '#856404';
+      const statusBg = j.status === 'done' ? '#d1e7dd' : j.status === 'in-progress' ? '#cfe2ff' : '#fff3cd';
+
+      return `
+        <div style="border:1px solid #eee; border-radius:10px; padding:1.2rem; margin-bottom:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-weight:500; font-size:15px;">Job #${j.job_id} — ${j.description}</span>
+            <span style="background:${statusBg}; color:${statusColor}; font-size:12px; font-weight:600; padding:3px 10px; border-radius:20px;">${j.status}</span>
+          </div>
+          <div style="font-size:13px; color:#555; margin-bottom:6px;">
+            🔧 Mechanic: <strong>${j.mechanic_name}</strong> (${j.speciality}) &nbsp;|&nbsp;
+            📅 Date: <strong>${new Date(j.created_at).toLocaleDateString()}</strong>
+          </div>
+          <div style="font-size:13px; color:#555; margin-bottom:4px;"><strong>Parts Replaced:</strong></div>
+          ${partsRows}
+          ${j.total ? `
+            <div style="border-top:1px solid #eee; margin-top:10px; padding-top:10px; display:flex; justify-content:space-between; font-size:13px;">
+              <span>Labour: <strong>₹${parseFloat(j.labour_cost).toFixed(2)}</strong></span>
+              <span>Parts: <strong>₹${parseFloat(j.parts_cost).toFixed(2)}</strong></span>
+              <span style="color:#e94560; font-weight:600; font-size:15px;">Total: ₹${parseFloat(j.total).toFixed(2)}</span>
+            </div>
+          ` : '<p style="font-size:13px; color:#888; margin-top:8px;">No invoice generated yet</p>'}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function closeHistory() {
+    document.getElementById('history-modal').style.display = 'none';
+  }
+
+  document.getElementById('vehicle-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const customer_id = document.getElementById('customer_id').value;
+    const make = document.getElementById('make').value;
+    const model = document.getElementById('model').value;
+    const year = document.getElementById('year').value;
+    const license_plate = document.getElementById('license_plate').value;
+
+    const res = await fetch('/api/vehicles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customer_id, make, model, year, license_plate })
+    });
+    const data = await res.json();
+
+    if (data.already_exists) {
+      const choice = window.confirm(
+        `⚠️ "${license_plate.toUpperCase()}" is already registered!\n\nOwner: ${data.customer_name}\nVehicle: ${data.make} ${data.model} (${data.year})\n\nClick OK to continue service for this vehicle.\nClick Cancel to view its history.`
+      );
+      if (choice) {
+        window.location.href = `jobs.html?vehicle_id=${data.vehicle_id}&vehicle_name=${encodeURIComponent(data.make + ' ' + data.model + ' - ' + data.license_plate)}`;
+      } else {
+        showHistory(data.vehicle_id, `${data.make} ${data.model} - ${data.license_plate}`);
+      }
+    } else {
+      alert(`✅ "${make} ${model}" registered! You can now create a job for it.`);
+    }
+    e.target.reset();
+    loadVehicles();
+  });
+
+  loadCustomers();
+  loadVehicles();
+</script>
+<script>
+  const btn = document.getElementById('theme-btn');
+
+  // Apply saved theme on load
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark');
+    if (btn) btn.textContent = '☀️';
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-btn').textContent = isDark ? '☀️' : '🌙';
+  }
+</script>
+
+</body>
+</html>

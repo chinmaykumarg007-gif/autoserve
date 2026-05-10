@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoServe — Car Service Center</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --red: #e94560; --dark: #070710; --dark2: #0f0f1e; --dark3: #1a1a2e; --light: #f0ede8; --muted: #55556a; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'DM Sans', Arial, sans-serif; background: var(--dark); color: var(--light); overflow-x: hidden; }
+
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 3rem;
+      background: rgba(7,7,16,0.9);
+      border-bottom: 1px solid rgba(233,69,96,0.15);
+      backdrop-filter: blur(10px);
+    }
+    .nav-brand { font-family: Impact,'Arial Black',sans-serif; font-size: 24px; letter-spacing: 2px; color: var(--light); }
+    .nav-brand span { color: var(--red); }
+    .nav-links { display: flex; gap: 2rem; align-items: center; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 14px; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--light); }
+    .nav-cta { background: var(--red) !important; color: #fff !important; padding: 8px 18px; border-radius: 6px; font-weight: 500; }
+
+    /* HERO */
+    .hero {
+      height: 100vh; min-height: 600px;
+      display: flex; align-items: center;
+      position: relative; overflow: hidden;
+      background: var(--dark);
+    }
+    .speed-lines { position: absolute; inset: 0; pointer-events: none; }
+    .hero-text {
+      position: relative; z-index: 10;
+      padding: 0 0 0 8%;
+      width: 50%;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin-bottom: 20px;
+    }
+    .badge-dot {
+      width: 7px; height: 7px; background: var(--red); border-radius: 50%;
+      animation: blink 2s infinite;
+    }
+    .badge-text { font-size: 10px; letter-spacing: 4px; color: var(--red); text-transform: uppercase; font-weight: 600; }
+    .hero-title {
+      font-family: Impact, 'Arial Black', 'Haettenschweiler', sans-serif;
+      line-height: 0.86;
+      margin-bottom: 22px;
+    }
+    .hero-title .auto { font-size: clamp(80px, 12vw, 130px); color: var(--light); letter-spacing: -3px; display: block; }
+    .hero-title .serve { font-size: clamp(80px, 12vw, 130px); color: var(--red); letter-spacing: -3px; display: block; }
+    .hero-line { width: 64px; height: 3px; background: var(--red); margin-bottom: 18px; }
+    .hero-tag { font-size: 10px; color: #30304a; letter-spacing: 3.5px; text-transform: uppercase; line-height: 2.2; }
+    .hero-btn {
+      display: inline-block; margin-top: 28px;
+      background: var(--red); color: #fff;
+      font-size: 12px; font-weight: 600;
+      padding: 12px 24px; border-radius: 5px;
+      text-decoration: none; letter-spacing: 1.5px; text-transform: uppercase;
+      transition: transform 0.2s;
+    }
+    .hero-btn:hover { transform: translateY(-2px); }
+
+    .hero-car {
+      position: absolute; right: -2%; bottom: 0;
+      width: 62%; z-index: 5;
+      animation: slideIn 1s 0.3s ease both;
+    }
+
+    /* SECTIONS */
+    .stats { background: var(--dark2); border-top: 1px solid rgba(233,69,96,0.12); border-bottom: 1px solid rgba(233,69,96,0.12); padding: 2.5rem 8%; display: flex; justify-content: center; gap: 5rem; flex-wrap: wrap; }
+    .stat-num { font-family: Impact,'Arial Black',sans-serif; font-size: 44px; color: var(--red); letter-spacing: 1px; line-height: 1; }
+    .stat-lbl { font-size: 12px; color: var(--muted); margin-top: 4px; letter-spacing: 0.5px; }
+
+    .section { padding: 6rem 8%; max-width: 1200px; margin: 0 auto; }
+    .section-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--red); margin-bottom: 10px; }
+    .section-title { font-family: Impact,'Arial Black',sans-serif; font-size: clamp(34px, 5vw, 54px); letter-spacing: 1px; line-height: 1; margin-bottom: 3rem; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5px; background: rgba(233,69,96,0.08); border: 1px solid rgba(233,69,96,0.1); border-radius: 14px; overflow: hidden; }
+    .feat-card { background: var(--dark2); padding: 2rem; transition: background 0.2s; }
+    .feat-card:hover { background: var(--dark3); }
+    .feat-icon { width: 42px; height: 42px; background: rgba(233,69,96,0.1); border: 1px solid rgba(233,69,96,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 1rem; }
+    .feat-card h3 { font-size: 16px; font-weight: 500; margin-bottom: 6px; }
+    .feat-card p { font-size: 13px; color: var(--muted); line-height: 1.6; font-weight: 300; }
+
+    .how { padding: 6rem 8%; background: var(--dark2); border-top: 1px solid rgba(233,69,96,0.08); border-bottom: 1px solid rgba(233,69,96,0.08); }
+    .how-inner { max-width: 1200px; margin: 0 auto; }
+    .steps { display: flex; gap: 0; flex-wrap: wrap; margin-top: 3rem; }
+    .step { flex: 1; min-width: 160px; padding: 1.5rem; position: relative; }
+    .step:not(:last-child)::after { content: '→'; position: absolute; right: -8px; top: 1.5rem; color: var(--red); font-size: 18px; }
+    .step-num { font-family: Impact,'Arial Black',sans-serif; font-size: 52px; color: rgba(233,69,96,0.12); line-height: 1; margin-bottom: 0.4rem; }
+    .step h3 { font-size: 15px; font-weight: 500; margin-bottom: 5px; }
+    .step p { font-size: 12px; color: var(--muted); line-height: 1.5; font-weight: 300; }
+
+    .cta { padding: 8rem 8%; text-align: center; position: relative; overflow: hidden; }
+    .cta h2 { font-family: Impact,'Arial Black',sans-serif; font-size: clamp(40px, 7vw, 78px); letter-spacing: 2px; line-height: 1; margin-bottom: 1rem; }
+    .cta p { font-size: 15px; color: var(--muted); margin-bottom: 2.5rem; font-weight: 300; }
+
+    footer { border-top: 1px solid rgba(255,255,255,0.05); padding: 1.5rem 8%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    footer .brand { font-family: Impact,'Arial Black',sans-serif; font-size: 18px; letter-spacing: 2px; }
+    footer .brand span { color: var(--red); }
+    footer p { font-size: 12px; color: #303040; }
+
+    @keyframes blink { 0%,100%{opacity:1}50%{opacity:0.2} }
+    @keyframes slideIn { from{opacity:0;transform:translateX(50px)}to{opacity:1;transform:translateX(0)} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)} }
+    .hero-text { animation: fadeUp 0.8s ease both; }
+    .reveal { opacity:0; transform:translateY(28px); transition:opacity 0.7s ease,transform 0.7s ease; }
+    .reveal.visible { opacity:1; transform:translateY(0); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">AUTO<span>SERVE</span></div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="index.html" class="nav-cta">Open Dashboard →</a>
+  </div>
+  <a href="settings.html">Settings</a>
+  <button class="notif-bell" id="notif-bell" onclick="checkNotifications()">
+  🔔
+  <span class="notif-badge" id="notif-badge">0</span>
+</button>
+  <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+  <button class="logout-btn" onclick="sessionStorage.removeItem('autoserve-auth'); window.location.href='login.html'">Logout</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <svg class="speed-lines" viewBox="0 0 1200 700" preserveAspectRatio="none">
+    <line x1="0" y1="280" x2="700" y2="280" stroke="#e94560" stroke-width="0.8" stroke-opacity="0.10"/>
+    <line x1="0" y1="340" x2="780" y2="340" stroke="#e94560" stroke-width="1.2" stroke-opacity="0.14"/>
+    <line x1="0" y1="400" x2="680" y2="400" stroke="#e94560" stroke-width="0.6" stroke-opacity="0.08"/>
+    <line x1="0" y1="460" x2="580" y2="460" stroke="#e94560" stroke-width="0.5" stroke-opacity="0.06"/>
+    <line x1="0" y1="220" x2="600" y2="220" stroke="#e94560" stroke-width="0.5" stroke-opacity="0.07"/>
+    <line x1="0" y1="520" x2="480" y2="520" stroke="#e94560" stroke-width="0.4" stroke-opacity="0.05"/>
+    <line x1="0" y1="620" x2="1200" y2="620" stroke="#1a1a2e" stroke-width="1"/>
+  </svg>
+
+  <div class="hero-text">
+    <div class="hero-badge">
+      <div class="badge-dot"></div>
+      <span class="badge-text">Car Service System</span>
+    </div>
+    <div class="hero-title">
+      <span class="auto">AUTO</span>
+      <span class="serve">SERVE</span>
+    </div>
+    <div class="hero-line"></div>
+    <div class="hero-tag">SPEED &nbsp;·&nbsp; SERVICE<br>PRECISION &nbsp;·&nbsp; POWER</div>
+    <a href="index.html" class="hero-btn">Open Dashboard →</a>
+  </div>
+
+  <div class="hero-car">
+    <svg viewBox="0 0 460 240" width="100%">
+      <ellipse cx="228" cy="230" rx="195" ry="14" fill="#e94560" fill-opacity="0.14"/>
+      <polygon points="424,160 460,148 460,186 424,178" fill="#fffce0" fill-opacity="0.03"/>
+
+      <path d="M 56 178 L 56 150 L 64 132 L 80 120 L 108 114 L 134 112 Q 155 111 172 103 L 198 88 L 226 80 L 274 78 L 298 78 L 320 89 Q 333 102 340 117 L 349 128 L 390 128 Q 410 127 420 137 L 426 152 L 427 170 L 427 178 L 384 178 A 44 44 0 0 0 296 178 L 144 178 A 44 44 0 0 0 56 178 Z" fill="#1c1c2e" stroke="#262644" stroke-width="0.8"/>
+      <path d="M 56 150 L 64 132 L 80 120 L 108 114 L 134 112 Q 155 111 172 103 L 198 88 L 226 80 L 274 78 L 298 78 L 320 89 Q 333 102 340 117 L 349 128 L 390 128 Q 410 127 420 137 L 426 152 L 427 164 L 420 150 L 412 140 Q 396 132 378 133 L 348 136 L 338 122 Q 325 110 310 100 L 290 92 L 272 90 L 226 90 L 198 97 L 174 112 L 133 120 L 108 122 L 82 128 L 67 140 L 60 154 Z" fill="#232344" fill-opacity="0.65"/>
+
+      <path d="M 176 128 L 176 104 L 198 88 L 226 80 L 274 78 L 298 78 L 320 89 Q 332 102 339 116 L 347 128 Z" fill="#0c1622"/>
+      <path d="M 180 105 L 200 89 L 226 81 L 274 79 L 298 79 L 316 89 Q 320 95 323 102 L 200 102 L 182 112 Z" fill="#182233" fill-opacity="0.7"/>
+      <rect x="248" y="78" width="5" height="50" fill="#1c1c2e"/>
+
+      <path d="M 156 140 Q 258 133 350 139" stroke="#2c2c4c" stroke-width="1.5" fill="none"/>
+      <rect x="215" y="134" width="30" height="5" rx="2.5" fill="#242448"/>
+      <path d="M 130 128 L 160 126 L 160 140 L 130 142 Z" fill="#131324"/>
+      <line x1="137" y1="127" x2="137" y2="141" stroke="#1e1e36" stroke-width="1.5"/>
+      <line x1="144" y1="126" x2="144" y2="141" stroke="#1e1e36" stroke-width="1.5"/>
+      <line x1="151" y1="126" x2="151" y2="141" stroke="#1e1e36" stroke-width="1.5"/>
+      <path d="M 390 133 Q 412 132 420 139 L 420 143 Q 408 138 390 139 Z" fill="#131324"/>
+      <rect x="56" y="165" width="228" height="5" fill="#131328"/>
+      <rect x="50" y="107" width="42" height="5" rx="2" fill="#252545"/>
+      <rect x="54" y="107" width="4" height="17" fill="#1e1e38"/>
+      <rect x="84" y="107" width="4" height="17" fill="#1e1e38"/>
+
+      <rect x="58" y="148" width="7" height="24" rx="1" fill="#e94560"/>
+      <rect x="58" y="148" width="7" height="9" rx="1" fill="#ff8aaa" fill-opacity="0.9"/>
+      <rect x="54" y="146" width="5" height="28" rx="1" fill="#e94560" fill-opacity="0.25"/>
+      <polygon points="419,150 427,152 427,170 419,170" fill="#ccd8f0"/>
+      <rect x="419" y="147" width="8" height="4" rx="1" fill="#dde8ff"/>
+      <rect x="425" y="150" width="4" height="20" rx="1" fill="#ccd8f0" fill-opacity="0.35"/>
+
+      <path d="M 418 168 L 427 172 L 427 178 L 413 178 Z" fill="#111122"/>
+      <path d="M 56 170 L 56 178 L 80 178 L 77 170 Z" fill="#111122"/>
+
+      <circle cx="100" cy="178" r="44" fill="#080810"/>
+      <circle cx="100" cy="178" r="40" fill="none" stroke="#121220" stroke-width="8"/>
+      <circle cx="100" cy="178" r="31" fill="#181830" stroke="#242444" stroke-width="1"/>
+      <circle cx="100" cy="178" r="22" fill="#111124"/>
+      <line x1="109.5" y1="181.1" x2="126.6" y2="186.7" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="100" y1="188" x2="100" y2="206" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="90.5" y1="181.1" x2="73.4" y2="186.7" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="94.1" y1="169.9" x2="83.5" y2="155.2" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="105.9" y1="169.9" x2="116.5" y2="155.2" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <circle cx="100" cy="178" r="10" fill="#e94560"/>
+      <circle cx="100" cy="178" r="6" fill="#c03050"/>
+      <circle cx="100" cy="178" r="2.5" fill="#e94560"/>
+
+      <circle cx="340" cy="178" r="44" fill="#080810"/>
+      <circle cx="340" cy="178" r="40" fill="none" stroke="#121220" stroke-width="8"/>
+      <circle cx="340" cy="178" r="31" fill="#181830" stroke="#242444" stroke-width="1"/>
+      <circle cx="340" cy="178" r="22" fill="#111124"/>
+      <line x1="349.5" y1="181.1" x2="366.6" y2="186.7" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="340" y1="188" x2="340" y2="206" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="330.5" y1="181.1" x2="313.4" y2="186.7" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="334.1" y1="169.9" x2="323.5" y2="155.2" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="345.9" y1="169.9" x2="356.5" y2="155.2" stroke="#2a2a4a" stroke-width="5.5" stroke-linecap="round"/>
+      <circle cx="340" cy="178" r="10" fill="#e94560"/>
+      <circle cx="340" cy="178" r="6" fill="#c03050"/>
+      <circle cx="340" cy="178" r="2.5" fill="#e94560"/>
+
+      <ellipse cx="228" cy="224" rx="200" ry="7" fill="#000008" fill-opacity="0.8"/>
+    </svg>
+  </div>
+
+  <div style="position:absolute;bottom:0;left:0;right:0;height:4px;background:#e94560;"></div>
+  <div style="position:absolute;top:0;right:0;width:4px;height:100%;background:#e94560;opacity:0.4;"></div>
+</section>
+
+<!-- STATS -->
+<div class="stats reveal">
+  <div><div class="stat-num">7</div><div class="stat-lbl">Database Tables</div></div>
+  <div><div class="stat-num">12</div><div class="stat-lbl">API Endpoints</div></div>
+  <div><div class="stat-num">6</div><div class="stat-lbl">App Modules</div></div>
+  <div><div class="stat-num">100%</div><div class="stat-lbl">Real-time</div></div>
+</div>
+
+<!-- FEATURES -->
+<div style="padding: 6rem 8%;">
+  <div style="max-width:1100px;margin:0 auto;">
+    <div class="section-label reveal">What's inside</div>
+    <div class="section-title reveal">EVERYTHING YOU NEED.</div>
+    <div class="features reveal">
+      <div class="feat-card"><div class="feat-icon">👤</div><h3>Customers</h3><p>Register and track customers with full contact details.</p></div>
+      <div class="feat-card"><div class="feat-icon">🚗</div><h3>Vehicles</h3><p>Complete vehicle registry linked to each customer.</p></div>
+      <div class="feat-card"><div class="feat-icon">🔧</div><h3>Service Jobs</h3><p>Create jobs, assign mechanics, track status live.</p></div>
+      <div class="feat-card"><div class="feat-icon">📦</div><h3>Parts Inventory</h3><p>Auto-reduce stock when parts are used in a job.</p></div>
+      <div class="feat-card"><div class="feat-icon">🧾</div><h3>Smart Invoices</h3><p>Full parts + labour breakdown, auto-calculated total.</p></div>
+      <div class="feat-card"><div class="feat-icon">📊</div><h3>Dashboard</h3><p>Live stats — jobs, revenue, stock alerts at a glance.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW -->
+<div class="how" id="how">
+  <div class="how-inner">
+    <div class="section-label reveal">How it works</div>
+    <div class="section-title reveal">SIMPLE FLOW.</div>
+    <div class="steps reveal">
+      <div class="step"><div class="step-num">01</div><h3>Add Customer</h3><p>Register customer and vehicle.</p></div>
+      <div class="step"><div class="step-num">02</div><h3>Create Job</h3><p>Assign mechanic, describe service.</p></div>
+      <div class="step"><div class="step-num">03</div><h3>Add Parts</h3><p>Select from stock — auto updates.</p></div>
+      <div class="step"><div class="step-num">04</div><h3>Invoice</h3><p>Full bill with parts + labour.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA -->
+<div class="cta reveal">
+  <h2>READY TO<br>GET STARTED?</h2>
+  <p>Your service center is running at localhost:3000</p>
+  <a href="index.html" class="hero-btn">Open Dashboard →</a>
+</div>
+
+<footer>
+  <div class="brand">AUTO<span>SERVE</span></div>
+  <p>Built with Node.js + PostgreSQL</p>
+</footer>
+
+<script>
+  const reveals = document.querySelectorAll('.reveal');
+  const obs = new IntersectionObserver(e => e.forEach(el => { if(el.isIntersecting) el.target.classList.add('visible'); }), {threshold:0.1});
+  reveals.forEach(r => obs.observe(r));
+</script>
+<script>
+  const btn = document.getElementById('theme-btn');
+
+  // Apply saved theme on load
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark');
+    if (btn) btn.textContent = '☀️';
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-btn').textContent = isDark ? '☀️' : '🌙';
+  }
+</script>
+</body>
+</html>
